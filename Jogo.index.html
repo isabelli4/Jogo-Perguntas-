@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jogo da Memória Histórica</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
+
+        :root {
+            --bg-color: #1a1a2e;
+            --primary-color: #0f3460;
+            --accent-color: #e94560;
+            --text-color: #f7f7f7;
+            --card-back-color: #16213e;
+            --card-match-color: #4CAF50;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            transition: background 0.5s;
+        }
+
+        .container {
+            background: var(--primary-color);
+            padding: 25px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            max-width: 90%;
+            width: 500px;
+            text-align: center;
+            transition: all 0.3s ease-in-out;
+        }
+
+        h1 {
+            color: var(--accent-color);
+            margin-bottom: 10px;
+            font-size: 2.2rem;
+            text-shadow: 2px 2px 5px rgba(0, 0, 0, 0.3);
+        }
+
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 10px 0;
+            border-bottom: 2px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .score-info {
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: var(--text-color);
+        }
+
+        /* --- Grid do Jogo --- */
+        .game-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            perspective: 1000px; /* Para o efeito 3D */
+        }
+
+        /* --- Cartas --- */
+        .card {
+            background-color: transparent;
+            height: 100px;
+            border-radius: 12px;
+            cursor: pointer;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.6s cubic-bezier(0.4, 0.0, 0.2, 1);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+            aspect-ratio: 1 / 1.2; /* Um pouco mais alto que largo */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .card-inner {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+            border-radius: inherit;
+        }
+
+        .card.flipped .card-inner {
+            transform: rotateY(180deg);
+        }
+
+        .card-face, .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden; /* Esconde o lado oposto durante o flip */
+            border-radius: inherit;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            /* Tamanho da fonte ajustado para frases de história */
+            font-size: 1.2rem; 
+            font-weight: 700;
+            padding: 5px;
+            line-height: 1.2;
+            text-align: center;
+        }
+
+        .card-back {
+            background: var(--card-back-color);
+            border: 4px solid var(--accent-color);
+            background-image: linear-gradient(135deg, rgba(255,255,255,0.1) 0%, rgba(0,0,0,0.1) 100%);
+            font-size: 2.5rem; /* O ponto de interrogação pode ser maior */
+        }
+
+        .card-face {
+            background: var(--text-color);
+            color: var(--primary-color);
+            transform: rotateY(180deg);
+        }
+
+        .card.matched .card-back, .card.matched .card-face {
+            opacity: 0.6;
+            transform: rotateY(180deg);
+            transition: opacity 0.5s ease-out;
+        }
+        
+        .card.matched .card-face {
+            background-color: var(--card-match-color);
+            color: white;
+            opacity: 1;
+            box-shadow: 0 0 20px var(--card-match-color);
+            animation: pulse 1s infinite alternate;
+        }
+
+        @keyframes pulse {
+            from { box-shadow: 0 0 10px var(--card-match-color); }
+            to { box-shadow: 0 0 30px var(--card-match-color); }
+        }
+
+        /* --- Botão de Reiniciar --- */
+        #restartButton {
+            background: var(--accent-color);
+            color: var(--text-color);
+            border: none;
+            padding: 12px 25px;
+            font-size: 1rem;
+            font-weight: 700;
+            border-radius: 10px;
+            cursor: pointer;
+            margin-top: 20px;
+            box-shadow: 0 5px 15px rgba(233, 69, 96, 0.4);
+            transition: background 0.3s, transform 0.1s, box-shadow 0.3s;
+        }
+
+        #restartButton:hover {
+            background: #d43b57;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(233, 69, 96, 0.5);
+        }
+
+        #restartButton:active {
+            transform: translateY(0);
+            box-shadow: 0 5px 15px rgba(233, 69, 96, 0.4);
+        }
+
+        /* --- Modal de Vitória --- */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: none; /* Escondido por padrão */
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .modal-content {
+            background: linear-gradient(145deg, var(--primary-color), #091a33);
+            padding: 40px;
+            border-radius: 15px;
+            text-align: center;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.7);
+            transform: scale(0.8);
+            transition: transform 0.3s ease-out;
+            max-width: 90%;
+        }
+
+        .modal.show .modal-content {
+            transform: scale(1);
+        }
+
+        .modal-content h2 {
+            color: gold;
+            font-size: 3rem;
+            margin-bottom: 20px;
+            text-shadow: 0 0 10px gold;
+        }
+
+        .modal-content p {
+            font-size: 1.5rem;
+            margin-bottom: 30px;
+        }
+        
+        /* Ajustes para telas menores */
+        @media (max-width: 550px) {
+            .container {
+                padding: 15px;
+            }
+            h1 {
+                font-size: 1.8rem;
+            }
+            .score-info {
+                font-size: 1rem;
+            }
+            .game-grid {
+                gap: 8px;
+            }
+            .card {
+                height: 80px;
+                border-radius: 8px;
+            }
+            .card-face {
+                font-size: 1rem; /* Ainda menor para caber nas menores telas */
+            }
+            .card-back {
+                font-size: 2rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Jogo da Memória Histórica</h1>
+
+        <div class="status-bar">
+            <span class="score-info">Movimentos: <span id="movesCount">0</span></span>
+        </div>
+
+        <div class="game-grid" id="gameGrid">
+            <!-- As cartas serão injetadas aqui pelo JavaScript -->
+        </div>
+
+        <button id="restartButton">Reiniciar Jogo</button>
+    </div>
+
+    <!-- Modal de Vitória -->
+    <div id="winModal" class="modal">
+        <div class="modal-content">
+            <h2>🎉 Vitória! 🎉</h2>
+            <p id="winMessage"></p>
+            <button id="closeModalButton" class="modal-button">Jogar Novamente</button>
+        </div>
+    </div>
+
+    <script>
+        // Dados dos pares históricos: (Valor de correspondência, Conteúdo 1 - Figura, Conteúdo 2 - Feito/Fato)
+        // Usamos um ID numérico para ligar o nome da figura ao seu feito.
+        const historyPairsData = [
+            { value: 1, content1: "Cleópatra", content2: "Rainha do Egito" },
+            { value: 2, content1: "Santos Dumont", content2: "Pai da Aviação" },
+            { value: 3, content1: "Isaac Newton", content2: "Lei da Gravidade" },
+            { value: 4, content1: "Vasco da Gama", content2: "Rota para a Índia" },
+            { value: 5, content1: "Albert Einstein", content2: "Teoria da Relatividade" },
+            { value: 6, content1: "Marie Curie", content2: "Pioneira da Radioatividade" },
+            { value: 7, content1: "Leonardo da Vinci", content2: "Pintou a Mona Lisa" },
+            { value: 8, content1: "P. A. Cabral", content2: "Chegou ao Brasil" }
+        ];
+
+        // Variáveis Globais
+        let gameBoard = [];
+        let flippedCards = [];
+        let lockBoard = false;
+        let moves = 0;
+        // O número de pares é o tamanho do array historyPairsData
+        const totalPairs = historyPairsData.length;
+        let matchesFound = 0;
+
+        // Elementos do DOM
+        const gameGrid = document.getElementById('gameGrid');
+        const movesCountDisplay = document.getElementById('movesCount');
+        const restartButton = document.getElementById('restartButton');
+        const winModal = document.getElementById('winModal');
+        const winMessage = document.getElementById('winMessage');
+        const closeModalButton = document.getElementById('closeModalButton');
+
+        /**
+         * Inicializa o jogo: cria o tabuleiro, embaralha e renderiza as cartas.
+         */
+        function initializeGame() {
+            resetState();
+            
+            // Cria a lista completa de cartas
+            let cards = [];
+            historyPairsData.forEach(pair => {
+                // Card 1 (Figura Histórica)
+                cards.push({
+                    id: crypto.randomUUID(),
+                    matchId: pair.value, // Valor numérico para correspondência
+                    content: pair.content1,
+                    isFlipped: false,
+                    isMatched: false
+                });
+                // Card 2 (Feito/Fato)
+                cards.push({
+                    id: crypto.randomUUID(),
+                    matchId: pair.value, // Mesmo valor para formar o par
+                    content: pair.content2,
+                    isFlipped: false,
+                    isMatched: false
+                });
+            });
+
+
+            // Embaralha as cartas
+            gameBoard = shuffle(cards);
+            
+            // Renderiza o tabuleiro
+            renderBoard();
+        }
+
+        /**
+         * Reseta todas as variáveis de estado do jogo.
+         */
+        function resetState() {
+            gameBoard = [];
+            flippedCards = [];
+            lockBoard = false;
+            moves = 0;
+            matchesFound = 0;
+            movesCountDisplay.textContent = moves;
+            gameGrid.innerHTML = '';
+            winModal.classList.remove('show');
+            winModal.style.display = 'none';
+        }
+
+        /**
+         * Algoritmo de embaralhamento Fisher-Yates.
+         * @param {Array} array - O array a ser embaralhado.
+         * @returns {Array} O array embaralhado.
+         */
+        function shuffle(array) {
+            let currentIndex = array.length, randomIndex;
+            while (currentIndex != 0) {
+                randomIndex = Math.floor(Math.random() * currentIndex);
+                currentIndex--;
+                [array[currentIndex], array[randomIndex]] = [
+                    array[randomIndex], array[currentIndex]];
+            }
+            return array;
+        }
+
+        /**
+         * Cria e anexa os elementos HTML das cartas ao grid.
+         */
+        function renderBoard() {
+            gameGrid.innerHTML = '';
+            gameBoard.forEach((cardData, index) => {
+                const cardElement = document.createElement('div');
+                cardElement.classList.add('card');
+                
+                // Marca a carta como flipped ou matched se necessário (para o estado inicial, não deve ser o caso)
+                if (cardData.isFlipped) cardElement.classList.add('flipped');
+                if (cardData.isMatched) cardElement.classList.add('matched');
+
+                // Adiciona o ID para identificação no clique
+                cardElement.dataset.cardId = cardData.id;
+
+                cardElement.innerHTML = `
+                    <div class="card-inner">
+                        <div class="card-back">?</div>
+                        <div class="card-face">${cardData.content}</div>
+                    </div>
+                `;
+                
+                // Adiciona o listener de clique
+                cardElement.addEventListener('click', () => handleCardClick(cardElement, index));
+                gameGrid.appendChild(cardElement);
+            });
+        }
+
+        /**
+         * Lida com o clique em uma carta.
+         * @param {HTMLElement} element - O elemento DIV da carta clicada.
+         * @param {number} index - O índice da carta no array gameBoard.
+         */
+        function handleCardClick(element, index) {
+            const card = gameBoard[index];
+
+            // Ignora se o tabuleiro estiver bloqueado, a carta já estiver virada ou já estiver correspondida
+            if (lockBoard || card.isFlipped || card.isMatched) {
+                return;
+            }
+            
+            // 1. Vira a carta
+            element.classList.add('flipped');
+            card.isFlipped = true;
+            flippedCards.push(card);
+
+            // 2. Verifica se há 2 cartas viradas
+            if (flippedCards.length === 2) {
+                moves++;
+                movesCountDisplay.textContent = moves;
+                lockBoard = true; // Bloqueia o tabuleiro temporariamente
+                
+                checkForMatch();
+            }
+        }
+
+        /**
+         * Verifica se as duas cartas viradas formam um par.
+         */
+        function checkForMatch() {
+            const [card1, card2] = flippedCards;
+            
+            // Verifica se os IDs de correspondência (matchId) são iguais (o valor numérico)
+            const isMatch = card1.matchId === card2.matchId;
+
+            if (isMatch) {
+                // É um par: mantém viradas e marca como correspondidas
+                disableCards(card1.id, card2.id);
+            } else {
+                // Não é um par: vira as cartas de volta
+                unflipCards(card1.id, card2.id);
+            }
+        }
+
+        /**
+         * Marca as cartas como correspondidas (matched) e limpa o array de viradas.
+         * @param {string} id1 - O ID único da primeira carta.
+         * @param {string} id2 - O ID único da segunda carta.
+         */
+        function disableCards(id1, id2) {
+            // Atualiza o estado no array de dados
+            gameBoard = gameBoard.map(card => {
+                if (card.id === id1 || card.id === id2) {
+                    card.isMatched = true;
+                }
+                return card;
+            });
+
+            // Atualiza as classes nos elementos DOM
+            document.querySelector(`[data-card-id="${id1}"]`).classList.add('matched');
+            document.querySelector(`[data-card-id="${id2}"]`).classList.add('matched');
+            
+            matchesFound++;
+            
+            resetFlippedCards();
+            
+            // Verifica se o jogo acabou (compara com o total de pares)
+            if (matchesFound === totalPairs) {
+                setTimeout(showWinModal, 500);
+            }
+        }
+
+        /**
+         * Vira as cartas de volta após um pequeno atraso.
+         * @param {string} id1 - O ID único da primeira carta.
+         * @param {string} id2 - O ID único da segunda carta.
+         */
+        function unflipCards(id1, id2) {
+            setTimeout(() => {
+                // Atualiza as classes nos elementos DOM
+                document.querySelector(`[data-card-id="${id1}"]`).classList.remove('flipped');
+                document.querySelector(`[data-card-id="${id2}"]`).classList.remove('flipped');
+                
+                // Atualiza o estado no array de dados
+                gameBoard = gameBoard.map(card => {
+                    if (card.id === id1 || card.id === id2) {
+                        card.isFlipped = false;
+                    }
+                    return card;
+                });
+                
+                resetFlippedCards();
+            }, 1000); // 1 segundo de espera antes de virar de volta
+        }
+
+        /**
+         * Limpa o array de cartas viradas e desbloqueia o tabuleiro.
+         */
+        function resetFlippedCards() {
+            flippedCards = [];
+            lockBoard = false;
+        }
+
+        /**
+         * Exibe o modal de vitória com a mensagem final.
+         */
+        function showWinModal() {
+            winMessage.textContent = `Você encontrou todos os pares em ${moves} movimentos! Tente melhorar seu recorde!`;
+            winModal.style.display = 'flex';
+            // Usa setTimeout para garantir que a transição CSS funcione
+            setTimeout(() => winModal.classList.add('show'), 10);
+        }
+
+        // --- Listeners de Eventos ---
+        restartButton.addEventListener('click', initializeGame);
+        closeModalButton.addEventListener('click', initializeGame);
+
+        // Inicia o jogo quando a página carrega
+        window.onload = initializeGame;
+    </script>
+</body>
+</html>
